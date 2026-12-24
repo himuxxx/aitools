@@ -2,24 +2,26 @@ export const config = { runtime: 'edge' };
 
 const API_BASE = 'https://top-tools-ai.com/api/v1';
 const API_KEY  = 'sk-d29a3f5b0f334fdff4ed0c09bb7d96be6f2fda9b7ca7dfc338f3f915c50ffcb7';
-const MODEL    = 'Top-Tools-Ai-Basic';
+
+const ALLOWED = new Set([
+  'Top-Tools-Ai-Basic',
+  'Top-Tools-Ai-Pro',
+  'Top-Tools-Ai-Max',
+]);
 
 export default async function handler(req) {
-  if (req.method !== 'POST') {
-    return json({ error: 'Method not allowed' }, 405);
-  }
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   let body;
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: 'Invalid JSON body' }, 400);
-  }
+  try { body = await req.json(); }
+  catch { return json({ error: 'Invalid JSON' }, 400); }
 
   const messages = body?.messages;
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return json({ error: 'messages array is required' }, 400);
+  if (!Array.isArray(messages) || !messages.length) {
+    return json({ error: 'messages required' }, 400);
   }
+
+  const model = ALLOWED.has(body.model) ? body.model : 'Top-Tools-Ai-Basic';
 
   let upstream;
   try {
@@ -29,10 +31,10 @@ export default async function handler(req) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${API_KEY}`,
       },
-      body: JSON.stringify({ model: MODEL, messages, stream: true }),
+      body: JSON.stringify({ model, messages, stream: true }),
     });
   } catch (e) {
-    return json({ error: `Upstream fetch failed: ${e.message}` }, 502);
+    return json({ error: `Upstream failed: ${e.message}` }, 502);
   }
 
   if (!upstream.ok) {
